@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>ProgMaster</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icona192.png">
+<link rel="apple-touch-icon" href="icona180.png">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ProgMaster">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1220; color: #eef2f8; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  [hidden] { display: none !important; }
+  iframe { position: fixed; left: 0; top: env(safe-area-inset-top); width: 100%; height: calc(100% - env(safe-area-inset-top)); border: 0; background: #fff; opacity: 0; transition: opacity .25s; }
+  iframe.ok { opacity: 1; }
+  section { position: fixed; inset: 0; display: flex; padding: 24px; overflow: auto; }
+  .box { width: 100%; max-width: 420px; margin: auto; text-align: center; }
+  .box img { width: 84px; border-radius: 20px; }
+  h1 { font-size: 24px; font-weight: 600; margin: 18px 0 8px; }
+  p { margin: 0 0 18px; color: #aab4c5; }
+  label { display: block; text-align: left; font-size: 15px; color: #c6cedb; margin-bottom: 6px; }
+  input { width: 100%; height: 54px; padding: 0 14px; font-size: 16px; color: #fff; background: #131c2e; border: 1px solid #3a4760; border-radius: 10px; }
+  button { width: 100%; height: 54px; margin-top: 16px; font: 600 17px system-ui, sans-serif; color: #0b1220; background: #fff; border: 0; border-radius: 10px; cursor: pointer; }
+  button.piano { background: none; color: #aab4c5; font-weight: 400; font-size: 15px; }
+  input:focus-visible, button:focus-visible { outline: 3px solid #6ea8ff; outline-offset: 2px; }
+  #err { color: #ffab9e; min-height: 1.5em; margin: 10px 0 0; text-align: left; font-size: 15px; }
+</style>
+</head>
+<body>
+<section id="metti" hidden><form class="box" id="modulo">
+  <img src="icona192.png" alt="">
+  <h1>Collega ProgMaster</h1>
+  <p>Incolla il link di ProgMaster. Si fa una volta sola e resta soltanto su questo dispositivo.</p>
+  <label for="link">Link (inizia con https://script.google.com)</label>
+  <input id="link" type="url" autocomplete="off" autocapitalize="none" spellcheck="false">
+  <p id="err" role="alert"></p>
+  <button type="submit">Salva e apri</button>
+  <button type="button" class="piano" id="annulla" hidden>Annulla</button>
+</form></section>
+<section id="apre" hidden><div class="box">
+  <img src="icona192.png" alt="">
+  <h1>Apro ProgMaster...</h1>
+  <p id="lento" role="status"></p>
+  <button type="button" id="riprova" hidden>Riprova</button>
+  <button type="button" class="piano" id="cambia">Cambia link</button>
+</div></section>
+<script>
+/* ProgMaster come app. ATTENZIONE: questo file e PUBBLICO. Il link di ProgMaster NON va mai scritto qui: chi lo ha puo aprire il programma.
+   Lo incolla il proprietario una volta e resta solo nel suo dispositivo (localStorage pm_app_link). */
+(function() {
+  var K = 'pm_app_link', $ = function(i) { return document.getElementById(i); }, quadro = null, orologio = 0;
+  function valido(t) { var m = String(t || '').trim().match(/^https:\/\/script\.google\.com\/(?:a\/[^\/]+\/|a\/macros\/[^\/]+\/)?(?:macros\/)?s\/[A-Za-z0-9_-]{20,}\/exec/); return m ? m[0] : ''; }
+  function leggi() { try { return valido(localStorage.getItem(K)); } catch (e) { return ''; } }
+  function chiudi() { clearTimeout(orologio); if (quadro) { quadro.remove(); quadro = null; } }
+  function chiedi() { chiudi(); $('apre').hidden = true; $('metti').hidden = false; $('annulla').hidden = !leggi(); $('err').textContent = ''; $('link').value = ''; $('link').focus(); }
+  function apri() {
+    var u = leggi(); if (!u) { chiedi(); return; }
+    chiudi(); $('metti').hidden = true; $('apre').hidden = false; $('riprova').hidden = true; $('lento').textContent = '';
+    if (navigator.onLine === false) { $('lento').textContent = 'Manca internet: controlla la connessione.'; $('riprova').hidden = false; return; }
+    var q = quadro = document.createElement('iframe');
+    q.title = 'ProgMaster'; q.allow = 'camera; microphone; clipboard-read; clipboard-write; fullscreen; autoplay; web-share; screen-wake-lock'; q.allowFullscreen = true;
+    q.onload = function() { if (q !== quadro) return; clearTimeout(orologio); q.classList.add('ok'); setTimeout(function() { if (q === quadro) { $('apre').hidden = true; try { q.focus(); } catch (e) {} } }, 300); };
+    q.src = u; document.body.appendChild(q);
+    $('apre').style.zIndex = 1;
+    orologio = setTimeout(function() { $('lento').textContent = 'Ci sta mettendo piu del solito.'; $('riprova').hidden = false; }, 15000);
+  }
+  $('modulo').onsubmit = function(ev) {
+    ev.preventDefault(); var u = valido($('link').value);
+    if (!u) { $('err').textContent = 'Questo non e il link di ProgMaster: deve iniziare con https://script.google.com e finire con /exec.'; return; }
+    try { localStorage.setItem(K, u); } catch (e) { $('err').textContent = 'Il browser non lascia salvare: esci dalla finestra in incognito e riprova.'; return; }
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    apri();
+  };
+  $('annulla').onclick = apri; $('riprova').onclick = apri; $('cambia').onclick = chiedi;
+  apri();
+})();
+</script>
+</body>
+</html>
